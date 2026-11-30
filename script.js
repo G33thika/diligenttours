@@ -240,6 +240,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const inquiryForm = document.getElementById("inquiryForm");
   const whatsappNumber = "94702526278";
+  const openWhatsApp = (message) => {
+    const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+    const opened = window.open(url, "_blank", "noopener,noreferrer");
+    if (!opened) window.location.href = url;
+  };
   inquiryForm?.addEventListener("submit", (e) => {
     e.preventDefault();
 
@@ -259,12 +264,214 @@ document.addEventListener("DOMContentLoaded", () => {
       value("message")
     ].join("\n");
 
-    const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
     showToast("Opening WhatsApp with your enquiry...");
-    const opened = window.open(url, "_blank", "noopener,noreferrer");
-    if (!opened) window.location.href = url;
+    openWhatsApp(message);
     inquiryForm.reset();
   });
+
+  /* ---------- Itinerary planner ---------- */
+  const plannerForm = document.getElementById("plannerForm");
+  const planStopsEl = document.getElementById("planStops");
+  const planSummaryEl = document.getElementById("planSummary");
+  const plannerNote = document.getElementById("plannerNote");
+  const planFrom = document.getElementById("planFrom");
+  const planTo = document.getElementById("planTo");
+
+  const destinations = {
+    colombo:   { name: "Colombo", lat: 6.9271, lng: 79.8612, blurb: "Arrival, city sights and easy connections." },
+    negombo:   { name: "Negombo", lat: 7.2083, lng: 79.8358, blurb: "Beach town close to the airport." },
+    sigiriya:  { name: "Sigiriya", lat: 7.9570, lng: 80.7603, blurb: "Lion Rock, Dambulla and ancient villages." },
+    kandy:     { name: "Kandy", lat: 7.2906, lng: 80.6337, blurb: "Temple of the Tooth and cultural heartland." },
+    nuwara:    { name: "Nuwara Eliya", lat: 6.9497, lng: 80.7891, blurb: "Tea country, cool air and waterfalls." },
+    ella:      { name: "Ella", lat: 6.8667, lng: 81.0466, blurb: "Nine Arch Bridge and scenic hill views." },
+    yala:      { name: "Yala", lat: 6.3725, lng: 81.5185, blurb: "Wildlife safari and nature." },
+    mirissa:   { name: "Mirissa", lat: 5.9483, lng: 80.4716, blurb: "Beach time, whales and sunsets." },
+    galle:     { name: "Galle", lat: 6.0535, lng: 80.2210, blurb: "Historic fort and southern coast charm." },
+    bentota:   { name: "Bentota", lat: 6.4210, lng: 79.9958, blurb: "Relaxed beaches and river activities." }
+  };
+  const locationOptions = Object.values(destinations).map((d) => `<option value="${d.name}">${d.name}</option>`).join("");
+
+  const routeTemplates = {
+    3:  ["colombo", "sigiriya", "colombo"],
+    4:  ["colombo", "sigiriya", "kandy", "colombo"],
+    5:  ["colombo", "sigiriya", "kandy", "bentota", "colombo"],
+    6:  ["colombo", "sigiriya", "kandy", "ella", "galle", "colombo"],
+    7:  ["colombo", "sigiriya", "kandy", "nuwara", "ella", "mirissa", "galle"],
+    8:  ["colombo", "sigiriya", "kandy", "nuwara", "ella", "yala", "mirissa", "galle"],
+    9:  ["negombo", "sigiriya", "kandy", "nuwara", "ella", "yala", "mirissa", "galle", "colombo"],
+    10: ["negombo", "sigiriya", "sigiriya", "kandy", "nuwara", "ella", "yala", "mirissa", "galle", "colombo"]
+  };
+  const buildTemplate = (days) => {
+    if (routeTemplates[days]) return routeTemplates[days];
+    if (days < 3) return ["colombo", "colombo"];
+    if (days > 10) {
+      const extra = Array.from({ length: days - 10 }, () => "mirissa");
+      return ["negombo", "sigiriya", "sigiriya", "kandy", "nuwara", "ella", "yala", ...extra, "galle", "colombo"].slice(0, days);
+    }
+    const base = routeTemplates[10];
+    return base.slice(0, days);
+  };
+
+  let plannerMap, plannerLine, plannerMarkers = [], currentPlan = null;
+
+  const dayCount = (from, to) => {
+    const a = new Date(from + "T00:00:00");
+    const b = new Date(to + "T00:00:00");
+    const diff = Math.round((b - a) / 86400000) + 1;
+    return diff;
+  };
+  const fmtDate = (iso) => {
+    if (!iso) return "-";
+    const d = new Date(iso + "T00:00:00");
+    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  };
+
+  const ensurePlannerMap = () => {
+    if (plannerMap || !document.getElementById("plannerMap") || typeof L === "undefined") return;
+    plannerMap = L.map("plannerMap", { scrollWheelZoom: false }).setView([7.7, 80.7], 7);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(plannerMap);
+  };
+
+  const destinationByName = (name) => Object.values(destinations).find((d) => d.name === name) || destinations.colombo;
+
+  const renderPlanner = () => {
+    if (!currentPlan) return;
+    const { stops, nights } = currentPlan;
+
+    planSummaryEl.innerHTML = [
+      `${currentPlan.days} Days / ${nights} Nights`,
+      `${currentPlan.adults} Adults, ${currentPlan.kids} Kids`,
+      currentPlan.vehicle,
+      currentPlan.hotel,
+      currentPlan.meal,
+      `${fmtDate(currentPlan.from)} - ${fmtDate(currentPlan.to)}`
+    ].map((t) => `<span class="summary-chip">${t}</span>`).join("");
+
+    planStopsEl.innerHTML = stops.map((stop, i) => {
+      const nightLabel = i < nights ? `Night ${i + 1} stay` : "Departure / final day";
+      return `
+        <article class="plan-stop">
+          <div class="stop-badge">${i + 1}</div>
+          <div class="stop-main">
+            <h5>Day ${i + 1}: ${stop.name}</h5>
+            <p>${nightLabel} — ${stop.blurb}</p>
+            <select class="stop-select" data-stop-index="${i}" aria-label="Change location for day ${i + 1}">
+              ${Object.values(destinations).map((d) => `<option value="${d.name}" ${d.name === stop.name ? "selected" : ""}>${d.name}</option>`).join("")}
+            </select>
+          </div>
+        </article>`;
+    }).join("");
+
+    planStopsEl.querySelectorAll(".stop-select").forEach((sel) => {
+      sel.addEventListener("change", (e) => {
+        const idx = Number(e.target.dataset.stopIndex);
+        currentPlan.stops[idx] = { ...destinationByName(e.target.value) };
+        renderPlanner();
+      });
+    });
+
+    ensurePlannerMap();
+    if (!plannerMap) return;
+    plannerMarkers.forEach((m) => m.remove());
+    plannerMarkers = stops.map((stop, i) => L.marker([stop.lat, stop.lng]).addTo(plannerMap).bindPopup(`<strong>Day ${i + 1}</strong><br>${stop.name}`));
+    const latlngs = stops.map((s) => [s.lat, s.lng]);
+    if (plannerLine) plannerLine.remove();
+    plannerLine = L.polyline(latlngs, { color: "#0b6e8f", weight: 4, opacity: 0.85 }).addTo(plannerMap);
+    plannerMap.fitBounds(plannerLine.getBounds(), { padding: [28, 28] });
+  };
+
+  const generatePlan = () => {
+    const from = planFrom.value;
+    const to = planTo.value;
+    if (!from || !to) return;
+    const days = dayCount(from, to);
+    if (days < 1) { showToast("Please choose a valid date range."); return; }
+    if (days > 14) { showToast("For more than 14 days, please contact us for a custom plan."); }
+
+    const template = buildTemplate(Math.min(days, 14));
+    const stops = template.map((k) => ({ ...destinations[k] }));
+    // if user selected more days than template, fill remaining with last area
+    while (stops.length < days) stops.splice(stops.length - 1, 0, { ...stops[stops.length - 2] });
+
+    currentPlan = {
+      from, to, days,
+      nights: Math.max(days - 1, 0),
+      adults: Number(document.getElementById("planAdults").value || 2),
+      kids: Number(document.getElementById("planKids").value || 0),
+      vehicle: document.getElementById("planVehicle").value,
+      hotel: document.getElementById("planHotel").value,
+      meal: document.getElementById("planMeal").value,
+      preferredHotels: document.getElementById("planPreferredHotels").value.trim(),
+      name: document.getElementById("planName").value.trim(),
+      phone: document.getElementById("planPhone").value.trim(),
+      notes: document.getElementById("planNotes").value.trim(),
+      stops
+    };
+    plannerNote.textContent = `Suggested route generated for ${days} day(s) and ${currentPlan.nights} night(s).`;
+    renderPlanner();
+  };
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (planFrom) {
+    planFrom.min = todayIso;
+    planTo.min = todayIso;
+    planFrom.value = todayIso;
+    const plus4 = new Date(); plus4.setDate(plus4.getDate() + 4);
+    planTo.value = plus4.toISOString().slice(0, 10);
+    planFrom.addEventListener("change", () => { planTo.min = planFrom.value; if (planTo.value < planFrom.value) planTo.value = planFrom.value; });
+  }
+
+  plannerForm?.addEventListener("submit", (e) => { e.preventDefault(); generatePlan(); });
+  document.getElementById("getQuoteBtn")?.addEventListener("click", () => {
+    if (!currentPlan) { showToast("Please generate a route first."); return; }
+    // sync latest form values
+    currentPlan.adults = Number(document.getElementById("planAdults").value || 2);
+    currentPlan.kids = Number(document.getElementById("planKids").value || 0);
+    currentPlan.vehicle = document.getElementById("planVehicle").value;
+    currentPlan.hotel = document.getElementById("planHotel").value;
+    currentPlan.meal = document.getElementById("planMeal").value;
+    currentPlan.preferredHotels = document.getElementById("planPreferredHotels").value.trim();
+    currentPlan.name = document.getElementById("planName").value.trim();
+    currentPlan.phone = document.getElementById("planPhone").value.trim();
+    currentPlan.notes = document.getElementById("planNotes").value.trim();
+    currentPlan.from = planFrom.value;
+    currentPlan.to = planTo.value;
+    currentPlan.days = dayCount(currentPlan.from, currentPlan.to);
+    currentPlan.nights = Math.max(currentPlan.days - 1, 0);
+
+    const route = currentPlan.stops.map((s) => s.name).join(" → ");
+    const stayLines = currentPlan.stops.slice(0, currentPlan.nights).map((s, i) => `  Night ${i + 1}: ${s.name}`).join("\n");
+    const msg = [
+      "Ayubowan! I would like a quote for this custom itinerary ✈️",
+      "",
+      `Name: ${currentPlan.name || "-"}`,
+      `WhatsApp / Phone: ${currentPlan.phone || "-"}`,
+      `Travel dates: ${fmtDate(currentPlan.from)} to ${fmtDate(currentPlan.to)}`,
+      `Duration: ${currentPlan.days} days / ${currentPlan.nights} nights`,
+      `Travellers: ${currentPlan.adults} adults, ${currentPlan.kids} kids`,
+      `Vehicle: ${currentPlan.vehicle}`,
+      `Hotel: ${currentPlan.hotel}`,
+      `Meal plan: ${currentPlan.meal}`,
+      `Preferred hotels: ${currentPlan.preferredHotels || "-"}`,
+      "",
+      "Suggested route:",
+      route,
+      "",
+      "Night stays:",
+      stayLines || "  -",
+      "",
+      `Special requests: ${currentPlan.notes || "-"}`,
+      "",
+      "Please send me a quote for this selected itinerary."
+    ].join("\n");
+    showToast("Opening WhatsApp with your itinerary quote...");
+    openWhatsApp(msg);
+  });
+
+  if (plannerForm) generatePlan();
 
   backToTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 

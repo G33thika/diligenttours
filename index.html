@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -58,8 +59,8 @@
           tailor-made journeys across the island.
         </p>
         <div class="hero-actions fade-up delay-3">
-          <a href="#contact" class="btn btn-primary btn-lg">Plan Your Tour</a>
-          <a href="#itineraries" class="btn btn-outline-light btn-lg">View Itineraries</a>
+          <a href="#planner" class="btn btn-primary btn-lg">Customise Your Preferred Itinerary</a>
+          <a href="#itineraries" class="btn btn-outline-light btn-lg">View Sample Itineraries</a>
         </div>
         <p class="hero-note fade-up delay-3">15+ Years Experience &nbsp;•&nbsp; Registered Travel Service Provider &nbsp;•&nbsp; Islandwide Assistance</p>
       </div>
@@ -241,8 +242,9 @@
       <div class="container">
         <div class="section-head reveal">
           <p class="sub-title">Tour Itineraries</p>
-          <h2>Sample Journeys from 3 to 14 Days</h2>
-          <p>Use these as a starting point — we happily tailor every detail to you.</p>
+          <h2>Sample Journeys &amp; Your Custom Route</h2>
+          <p>Start with a sample or build your own day-by-day Sri Lanka itinerary.</p>
+          <a href="#planner" class="btn btn-primary planner-jump">Customise Your Preferred Itinerary</a>
         </div>
 
         <div class="itinerary-grid">
@@ -277,6 +279,86 @@
             <p class="itinerary-desc">The complete island experience, from ancient capitals to southern beaches.</p>
             <button class="btn btn-outline btn-sm" type="button">View Details</button>
           </article>
+        </div>
+
+        <!-- ========== ITINERARY PLANNER ========== -->
+        <div class="planner reveal" id="planner">
+          <div class="planner-head">
+            <p class="sub-title">Build Your Itinerary</p>
+            <h3>Customise Your Sri Lanka Route</h3>
+            <p>Choose dates, travellers, vehicle, hotel type and meal plan. We'll suggest the best route and overnight stays on the map. You can change stop locations before requesting a quote.</p>
+          </div>
+
+          <div class="planner-grid">
+            <form class="planner-form" id="plannerForm">
+              <div class="row">
+                <label class="field-group"><span>From Date</span><input type="date" id="planFrom" required /></label>
+                <label class="field-group"><span>To Date</span><input type="date" id="planTo" required /></label>
+              </div>
+              <div class="row">
+                <label class="field-group"><span>Adults</span><input type="number" id="planAdults" min="1" max="20" value="2" required /></label>
+                <label class="field-group"><span>Kids</span><input type="number" id="planKids" min="0" max="20" value="0" /></label>
+              </div>
+              <div class="row">
+                <label class="field-group"><span>Vehicle Option</span>
+                  <select id="planVehicle">
+                    <option value="Car">Car</option>
+                    <option value="SUV">SUV</option>
+                    <option value="Van">Van</option>
+                    <option value="Mini Bus">Mini Bus</option>
+                  </select>
+                </label>
+                <label class="field-group"><span>Hotel Category</span>
+                  <select id="planHotel">
+                    <option value="3 Star">3 Star</option>
+                    <option value="4 Star">4 Star</option>
+                    <option value="5 Star">5 Star</option>
+                  </select>
+                </label>
+              </div>
+              <div class="row">
+                <label class="field-group"><span>Meal Plan</span>
+                  <select id="planMeal">
+                    <option value="BB">BB - Bed &amp; Breakfast</option>
+                    <option value="HB">HB - Half Board</option>
+                    <option value="FB">FB - Full Board</option>
+                  </select>
+                </label>
+                <label class="field-group"><span>Preferred Hotels (optional)</span><input type="text" id="planPreferredHotels" placeholder="e.g. Heritance Kandalama, 98 Acres" /></label>
+              </div>
+              <div class="row">
+                <label class="field-group"><span>Your Name</span><input type="text" id="planName" placeholder="Your name" /></label>
+                <label class="field-group"><span>WhatsApp / Phone</span><input type="tel" id="planPhone" placeholder="+94 70..." /></label>
+              </div>
+              <label class="field-group"><span>Special Requests (optional)</span><textarea id="planNotes" rows="3" placeholder="Any preferred hotels, activities, or needs..."></textarea></label>
+
+              <div class="planner-actions">
+                <button type="submit" class="btn btn-primary">Generate Suggested Route</button>
+                <p class="planner-note" id="plannerNote">Select dates to get a suggested route.</p>
+              </div>
+            </form>
+
+            <div class="planner-map-wrap">
+              <div class="map" id="plannerMap" aria-label="Suggested route map"></div>
+              <div class="map-legend">
+                <span><i class="dot route"></i> Route</span>
+                <span><i class="dot stay"></i> Overnight stay</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="planner-result">
+            <div class="planner-result-head">
+              <h4>Suggested Route &amp; Night Stays</h4>
+              <p>You can change each stop's location to match your preference.</p>
+            </div>
+            <div class="plan-summary" id="planSummary"></div>
+            <div class="plan-stops" id="planStops"></div>
+            <div class="planner-actions quote-actions">
+              <button type="button" class="btn btn-primary" id="getQuoteBtn">Get Quote for Selected Itinerary</button>
+              <p class="planner-note">This sends your full itinerary to WhatsApp.</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -455,6 +537,7 @@
     </div>
   </div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="script.js"></script>
 </body>
 </html>
