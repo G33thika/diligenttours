@@ -295,6 +295,18 @@
                 <label class="field-group"><span>From Date</span><input type="date" id="planFrom" required /></label>
                 <label class="field-group"><span>To Date</span><input type="date" id="planTo" required /></label>
               </div>
+              <label class="field-group"><span>Starting Location</span>
+                <select id="planStart">
+                  <option value="colombo">Colombo</option>
+                  <option value="negombo">Negombo</option>
+                  <option value="kandy">Kandy</option>
+                  <option value="sigiriya">Sigiriya</option>
+                  <option value="galle">Galle</option>
+                  <option value="trinco">Trincomalee</option>
+                  <option value="jaffna">Jaffna</option>
+                  <option value="arugam">Arugam Bay</option>
+                </select>
+              </label>
               <div class="row">
                 <label class="field-group"><span>Adults</span><input type="number" id="planAdults" min="1" max="20" value="2" required /></label>
                 <label class="field-group"><span>Kids</span><input type="number" id="planKids" min="0" max="20" value="0" /></label>
@@ -350,7 +362,7 @@
           <div class="planner-result">
             <div class="planner-result-head">
               <h4>Suggested Route &amp; Night Stays</h4>
-              <p>You can change each stop's location to match your preference.</p>
+              <p>You can change each stop's location and add activities for that day.</p>
             </div>
             <div class="plan-summary" id="planSummary"></div>
             <div class="plan-stops" id="planStops"></div>

@@ -262,6 +262,17 @@ ul { margin: 0; padding: 0; list-style: none; }
 .stop-main p { font-size: .8rem; color: var(--muted); margin: 0 0 10px; }
 .stop-select { width: 100%; max-width: 340px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: .86rem; }
 .stop-select:focus { outline: none; border-color: var(--ocean); box-shadow: 0 0 0 4px var(--ocean-light); }
+.stop-activities { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.activities-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.activities-head span { font-size: .78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.add-activity { border: 1px solid var(--green); background: #fff; color: var(--green); font: inherit; font-size: .76rem; font-weight: 600; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.add-activity:hover { background: var(--green); color: #fff; }
+.activities-list { display: grid; gap: 8px; }
+.activity-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.activity-select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: .84rem; }
+.activity-select:focus { outline: none; border-color: var(--ocean); box-shadow: 0 0 0 4px var(--ocean-light); }
+.remove-activity { width: 36px; border: 1px solid #e2c7c7; background: #fff; color: #b44; border-radius: 10px; cursor: pointer; font-size: 1.1rem; line-height: 1; }
+.remove-activity:hover { background: #fff3f3; }
 .quote-actions { margin-top: 20px; }
 .leaflet-container { font-family: "Poppins", sans-serif; }
 .leaflet-popup-content-wrapper { border-radius: 12px; }

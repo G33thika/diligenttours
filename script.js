@@ -276,91 +276,129 @@ document.addEventListener("DOMContentLoaded", () => {
   const plannerNote = document.getElementById("plannerNote");
   const planFrom = document.getElementById("planFrom");
   const planTo = document.getElementById("planTo");
+  const planStart = document.getElementById("planStart");
 
   const destinations = {
-    colombo:   { name: "Colombo", lat: 6.9271, lng: 79.8612, blurb: "Arrival, city sights and easy connections." },
-    negombo:   { name: "Negombo", lat: 7.2083, lng: 79.8358, blurb: "Beach town close to the airport." },
-    sigiriya:  { name: "Sigiriya", lat: 7.9570, lng: 80.7603, blurb: "Lion Rock, Dambulla and ancient villages." },
-    kandy:     { name: "Kandy", lat: 7.2906, lng: 80.6337, blurb: "Temple of the Tooth and cultural heartland." },
-    nuwara:    { name: "Nuwara Eliya", lat: 6.9497, lng: 80.7891, blurb: "Tea country, cool air and waterfalls." },
-    ella:      { name: "Ella", lat: 6.8667, lng: 81.0466, blurb: "Nine Arch Bridge and scenic hill views." },
-    yala:      { name: "Yala", lat: 6.3725, lng: 81.5185, blurb: "Wildlife safari and nature." },
-    mirissa:   { name: "Mirissa", lat: 5.9483, lng: 80.4716, blurb: "Beach time, whales and sunsets." },
-    galle:     { name: "Galle", lat: 6.0535, lng: 80.2210, blurb: "Historic fort and southern coast charm." },
-    bentota:   { name: "Bentota", lat: 6.4210, lng: 79.9958, blurb: "Relaxed beaches and river activities." }
+    colombo:    { name: "Colombo", lat: 6.9271, lng: 79.8612, blurb: "Arrival, city sights and easy connections.", activities: ["Colombo city tour", "Galle Face sunset", "Street food walk"] },
+    negombo:    { name: "Negombo", lat: 7.2083, lng: 79.8358, blurb: "Beach town close to the airport.", activities: ["Lagoon boat ride", "Fish market visit", "Beach relax"] },
+    sigiriya:   { name: "Sigiriya", lat: 7.9570, lng: 80.7603, blurb: "Lion Rock and ancient villages.", activities: ["Sigiriya Rock climb", "Village tour", "Pidurangala sunrise"] },
+    dambulla:   { name: "Dambulla", lat: 7.8742, lng: 80.6511, blurb: "Cave temples and central location.", activities: ["Cave temple visit", "Local market walk", "Safari day trip"] },
+    polonnaruwa:{ name: "Polonnaruwa", lat: 7.9403, lng: 81.0188, blurb: "Ancient kingdom ruins and cycling.", activities: ["Ancient city cycling", "Gal Vihara visit", "Parakrama Samudra"] },
+    kandy:      { name: "Kandy", lat: 7.2906, lng: 80.6337, blurb: "Temple of the Tooth and cultural heartland.", activities: ["Temple of the Tooth", "Cultural dance show", "Kandy lake walk"] },
+    nuwara:     { name: "Nuwara Eliya", lat: 6.9497, lng: 80.7891, blurb: "Tea country, cool air and waterfalls.", activities: ["Tea factory visit", "Gregory Lake", "Waterfall tour"] },
+    ella:       { name: "Ella", lat: 6.8667, lng: 81.0466, blurb: "Nine Arch Bridge and scenic hill views.", activities: ["Nine Arch Bridge", "Little Adam's Peak", "Ella train ride"] },
+    yala:       { name: "Yala", lat: 6.3725, lng: 81.5185, blurb: "Wildlife safari and nature.", activities: ["Leopard safari", "Bird watching", "Beach walk"] },
+    mirissa:    { name: "Mirissa", lat: 5.9483, lng: 80.4716, blurb: "Beach time, whales and sunsets.", activities: ["Whale watching", "Coconut Tree Hill swing", "Secret beach visit"] },
+    galle:      { name: "Galle", lat: 6.0535, lng: 80.2210, blurb: "Historic fort and southern coast charm.", activities: ["Galle Fort walk", "Lighthouse sunset", "Boutique shopping"] },
+    bentota:    { name: "Bentota", lat: 6.4210, lng: 79.9958, blurb: "Relaxed beaches and river activities.", activities: ["River safari", "Water sports", "Beach relax"] },
+    trinco:     { name: "Trincomalee", lat: 8.5874, lng: 81.2152, blurb: "East coast beaches and temples.", activities: ["Pigeon Island snorkel", "Koneswaram Temple", "Nilaveli beach"] },
+    jaffna:     { name: "Jaffna", lat: 9.6615, lng: 80.0255, blurb: "Northern culture, food and history.", activities: ["Nallur Kovil", "Jaffna Fort", "Local food tour"] },
+    arugam:     { name: "Arugam Bay", lat: 6.8404, lng: 81.8368, blurb: "Surf, lagoons and laid-back east coast.", activities: ["Surfing", "Lagoon safari", "Elephant Rock"] },
+    anuradhapura:{ name: "Anuradhapura", lat: 8.3114, lng: 80.4037, blurb: "Sacred ancient city.", activities: ["Sacred city tour", "Cycling ruins", "Mihintale sunset"] }
   };
-  const locationOptions = Object.values(destinations).map((d) => `<option value="${d.name}">${d.name}</option>`).join("");
 
   const routeTemplates = {
-    3:  ["colombo", "sigiriya", "colombo"],
-    4:  ["colombo", "sigiriya", "kandy", "colombo"],
-    5:  ["colombo", "sigiriya", "kandy", "bentota", "colombo"],
-    6:  ["colombo", "sigiriya", "kandy", "ella", "galle", "colombo"],
-    7:  ["colombo", "sigiriya", "kandy", "nuwara", "ella", "mirissa", "galle"],
-    8:  ["colombo", "sigiriya", "kandy", "nuwara", "ella", "yala", "mirissa", "galle"],
-    9:  ["negombo", "sigiriya", "kandy", "nuwara", "ella", "yala", "mirissa", "galle", "colombo"],
-    10: ["negombo", "sigiriya", "sigiriya", "kandy", "nuwara", "ella", "yala", "mirissa", "galle", "colombo"]
-  };
-  const buildTemplate = (days) => {
-    if (routeTemplates[days]) return routeTemplates[days];
-    if (days < 3) return ["colombo", "colombo"];
-    if (days > 10) {
-      const extra = Array.from({ length: days - 10 }, () => "mirissa");
-      return ["negombo", "sigiriya", "sigiriya", "kandy", "nuwara", "ella", "yala", ...extra, "galle", "colombo"].slice(0, days);
+    colombo: {
+      3:  ["colombo", "sigiriya", "colombo"],
+      4:  ["colombo", "sigiriya", "kandy", "colombo"],
+      5:  ["colombo", "sigiriya", "kandy", "bentota", "colombo"],
+      7:  ["colombo", "sigiriya", "kandy", "nuwara", "ella", "mirissa", "galle"],
+      10: ["negombo", "sigiriya", "polonnaruwa", "kandy", "nuwara", "ella", "yala", "mirissa", "galle", "colombo"]
+    },
+    negombo: {
+      5:  ["negombo", "sigiriya", "kandy", "bentota", "negombo"],
+      7:  ["negombo", "sigiriya", "kandy", "nuwara", "ella", "mirissa", "galle"]
+    },
+    kandy: {
+      5:  ["kandy", "nuwara", "ella", "yala", "kandy"],
+      7:  ["kandy", "sigiriya", "polonnaruwa", "nuwara", "ella", "yala", "kandy"]
+    },
+    sigiriya: {
+      5:  ["sigiriya", "polonnaruwa", "kandy", "dambulla", "sigiriya"],
+      7:  ["sigiriya", "polonnaruwa", "anuradhapura", "kandy", "nuwara", "ella", "kandy"]
+    },
+    galle: {
+      5:  ["galle", "mirissa", "yala", "ella", "galle"],
+      7:  ["galle", "mirissa", "yala", "ella", "nuwara", "kandy", "colombo"]
+    },
+    trinco: {
+      5:  ["trinco", "sigiriya", "polonnaruwa", "kandy", "trinco"],
+      7:  ["trinco", "anuradhapura", "sigiriya", "polonnaruwa", "kandy", "dambulla", "trinco"]
+    },
+    jaffna: {
+      5:  ["jaffna", "anuradhapura", "sigiriya", "dambulla", "jaffna"],
+      7:  ["jaffna", "anuradhapura", "trinco", "sigiriya", "polonnaruwa", "kandy", "jaffna"]
+    },
+    arugam: {
+      5:  ["arugam", "yala", "ella", "nuwara", "kandy"],
+      7:  ["arugam", "yala", "ella", "nuwara", "kandy", "sigiriya", "colombo"]
     }
-    const base = routeTemplates[10];
-    return base.slice(0, days);
+  };
+  const fallbackRoute = ["colombo", "sigiriya", "kandy", "nuwara", "ella", "yala", "mirissa", "galle", "bentota", "colombo"];
+
+  const buildTemplate = (days, startKey) => {
+    const startRoutes = routeTemplates[startKey] || routeTemplates.colombo;
+    const exact = startRoutes[days];
+    if (exact) return exact.slice(0, days);
+    // find nearest longer/shorter template for start
+    const sizes = Object.keys(startRoutes).map(Number).sort((a, b) => a - b);
+    let base = startRoutes[sizes[sizes.length - 1]] || routeTemplates.colombo[10];
+    if (days <= base.length) return base.slice(0, days);
+    // extend: keep start and end, insert middle destinations
+    const ext = base.slice(0, -1);
+    const pool = ["dambulla", "polonnaruwa", "anuradhapura", "trinco", "mirissa", "galle", "bentota", "nuwara", "ella", "yala"];
+    let i = 0;
+    while (ext.length < days - 1) { const p = pool[i % pool.length]; if (!ext.includes(p) || ext.length < days) ext.push(p); i++; }
+    ext.push(base[base.length - 1]);
+    return ext.slice(0, days);
   };
 
   let plannerMap, plannerLine, plannerMarkers = [], currentPlan = null;
 
-  const dayCount = (from, to) => {
-    const a = new Date(from + "T00:00:00");
-    const b = new Date(to + "T00:00:00");
-    const diff = Math.round((b - a) / 86400000) + 1;
-    return diff;
-  };
-  const fmtDate = (iso) => {
-    if (!iso) return "-";
-    const d = new Date(iso + "T00:00:00");
-    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  };
+  const dayCount = (from, to) => Math.round((new Date(to + "T00:00:00") - new Date(from + "T00:00:00")) / 86400000) + 1;
+  const fmtDate = (iso) => { if (!iso) return "-"; return new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); };
 
   const ensurePlannerMap = () => {
     if (plannerMap || !document.getElementById("plannerMap") || typeof L === "undefined") return;
     plannerMap = L.map("plannerMap", { scrollWheelZoom: false }).setView([7.7, 80.7], 7);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    }).addTo(plannerMap);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(plannerMap);
   };
 
-  const destinationByName = (name) => Object.values(destinations).find((d) => d.name === name) || destinations.colombo;
+  const destByName = (name) => Object.values(destinations).find((d) => d.name === name) || destinations.colombo;
+  const destByKey = (key) => destinations[key] || destinations.colombo;
+  const allLocationOptions = (selected) => Object.values(destinations).map((d) => `<option value="${d.name}" ${d.name === selected ? "selected" : ""}>${d.name}</option>`).join("");
 
   const renderPlanner = () => {
     if (!currentPlan) return;
     const { stops, nights } = currentPlan;
-
     planSummaryEl.innerHTML = [
-      `${currentPlan.days} Days / ${nights} Nights`,
-      `${currentPlan.adults} Adults, ${currentPlan.kids} Kids`,
-      currentPlan.vehicle,
-      currentPlan.hotel,
-      currentPlan.meal,
+      `${currentPlan.days} Days / ${nights} Nights`, `${currentPlan.adults} Adults, ${currentPlan.kids} Kids`,
+      currentPlan.vehicle, currentPlan.hotel, currentPlan.meal, `Start: ${destByKey(currentPlan.start).name}`,
       `${fmtDate(currentPlan.from)} - ${fmtDate(currentPlan.to)}`
     ].map((t) => `<span class="summary-chip">${t}</span>`).join("");
 
     planStopsEl.innerHTML = stops.map((stop, i) => {
       const nightLabel = i < nights ? `Night ${i + 1} stay` : "Departure / final day";
+      const acts = stop.activities || [];
+      const actOptions = (destinations[Object.keys(destinations).find(k => destinations[k].name === stop.name)]?.activities || ["City walk", "Local food", "Sightseeing"])
+        .map(a => `<option value="${a}">${a}</option>`).join("");
       return `
         <article class="plan-stop">
           <div class="stop-badge">${i + 1}</div>
           <div class="stop-main">
             <h5>Day ${i + 1}: ${stop.name}</h5>
             <p>${nightLabel} — ${stop.blurb}</p>
-            <select class="stop-select" data-stop-index="${i}" aria-label="Change location for day ${i + 1}">
-              ${Object.values(destinations).map((d) => `<option value="${d.name}" ${d.name === stop.name ? "selected" : ""}>${d.name}</option>`).join("")}
-            </select>
+            <select class="stop-select" data-stop-index="${i}" aria-label="Change location for day ${i + 1}">${allLocationOptions(stop.name)}</select>
+            <div class="stop-activities">
+              <div class="activities-head"><span>Activities</span><button type="button" class="add-activity" data-act-index="${i}">+ Add activity</button></div>
+              <div class="activities-list" id="activities-${i}">
+                ${acts.map((a, ai) => `
+                  <div class="activity-row">
+                    <select class="activity-select" data-stop="${i}" data-act="${ai}">${(destByName(stop.name).activities || []).map(opt => `<option value="${opt}" ${opt===a?"selected":""}>${opt}</option>`).join("")}</select>
+                    <button type="button" class="remove-activity" data-stop="${i}" data-act="${ai}" aria-label="Remove activity">×</button>
+                  </div>`).join("")}
+              </div>
+            </div>
           </div>
         </article>`;
     }).join("");
@@ -368,15 +406,38 @@ document.addEventListener("DOMContentLoaded", () => {
     planStopsEl.querySelectorAll(".stop-select").forEach((sel) => {
       sel.addEventListener("change", (e) => {
         const idx = Number(e.target.dataset.stopIndex);
-        currentPlan.stops[idx] = { ...destinationByName(e.target.value) };
+        const d = destByName(e.target.value);
+        currentPlan.stops[idx] = { ...d, activities: [] };
         renderPlanner();
+      });
+    });
+    planStopsEl.querySelectorAll(".add-activity").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.actIndex);
+        const stop = currentPlan.stops[idx];
+        const opts = destByName(stop.name).activities || [];
+        if (!stop.activities) stop.activities = [];
+        stop.activities.push(opts[0] || "Sightseeing");
+        renderPlanner();
+      });
+    });
+    planStopsEl.querySelectorAll(".remove-activity").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const s = Number(btn.dataset.stop), a = Number(btn.dataset.act);
+        currentPlan.stops[s].activities.splice(a, 1);
+        renderPlanner();
+      });
+    });
+    planStopsEl.querySelectorAll(".activity-select").forEach((sel) => {
+      sel.addEventListener("change", (e) => {
+        currentPlan.stops[Number(e.target.dataset.stop)].activities[Number(e.target.dataset.act)] = e.target.value;
       });
     });
 
     ensurePlannerMap();
     if (!plannerMap) return;
     plannerMarkers.forEach((m) => m.remove());
-    plannerMarkers = stops.map((stop, i) => L.marker([stop.lat, stop.lng]).addTo(plannerMap).bindPopup(`<strong>Day ${i + 1}</strong><br>${stop.name}`));
+    plannerMarkers = stops.map((stop, i) => L.marker([stop.lat, stop.lng]).addTo(plannerMap).bindPopup(`<strong>Day ${i + 1}</strong><br>${stop.name}${stop.activities?.length ? "<br>• " + stop.activities.join("<br>• ") : ""}`));
     const latlngs = stops.map((s) => [s.lat, s.lng]);
     if (plannerLine) plannerLine.remove();
     plannerLine = L.polyline(latlngs, { color: "#0b6e8f", weight: 4, opacity: 0.85 }).addTo(plannerMap);
@@ -384,21 +445,19 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const generatePlan = () => {
-    const from = planFrom.value;
-    const to = planTo.value;
+    const from = planFrom.value, to = planTo.value;
     if (!from || !to) return;
     const days = dayCount(from, to);
     if (days < 1) { showToast("Please choose a valid date range."); return; }
-    if (days > 14) { showToast("For more than 14 days, please contact us for a custom plan."); }
+    if (days > 14) showToast("For more than 14 days, please contact us for a custom plan.");
 
-    const template = buildTemplate(Math.min(days, 14));
-    const stops = template.map((k) => ({ ...destinations[k] }));
-    // if user selected more days than template, fill remaining with last area
-    while (stops.length < days) stops.splice(stops.length - 1, 0, { ...stops[stops.length - 2] });
+    const startKey = planStart.value || "colombo";
+    const template = buildTemplate(Math.min(days, 14), startKey);
+    const stops = template.map((k) => ({ ...destByKey(k), activities: [] }));
+    while (stops.length < days) stops.splice(stops.length - 1, 0, { ...stops[Math.max(0, stops.length - 2)], activities: [] });
 
     currentPlan = {
-      from, to, days,
-      nights: Math.max(days - 1, 0),
+      from, to, days, nights: Math.max(days - 1, 0), start: startKey,
       adults: Number(document.getElementById("planAdults").value || 2),
       kids: Number(document.getElementById("planKids").value || 0),
       vehicle: document.getElementById("planVehicle").value,
@@ -410,24 +469,20 @@ document.addEventListener("DOMContentLoaded", () => {
       notes: document.getElementById("planNotes").value.trim(),
       stops
     };
-    plannerNote.textContent = `Suggested route generated for ${days} day(s) and ${currentPlan.nights} night(s).`;
+    plannerNote.textContent = `Suggested route from ${destByKey(startKey).name} for ${days} day(s) / ${currentPlan.nights} night(s). Change stops or add activities below.`;
     renderPlanner();
   };
 
   const todayIso = new Date().toISOString().slice(0, 10);
   if (planFrom) {
-    planFrom.min = todayIso;
-    planTo.min = todayIso;
-    planFrom.value = todayIso;
-    const plus4 = new Date(); plus4.setDate(plus4.getDate() + 4);
-    planTo.value = plus4.toISOString().slice(0, 10);
+    planFrom.min = todayIso; planTo.min = todayIso; planFrom.value = todayIso;
+    const plus4 = new Date(); plus4.setDate(plus4.getDate() + 4); planTo.value = plus4.toISOString().slice(0, 10);
     planFrom.addEventListener("change", () => { planTo.min = planFrom.value; if (planTo.value < planFrom.value) planTo.value = planFrom.value; });
   }
 
   plannerForm?.addEventListener("submit", (e) => { e.preventDefault(); generatePlan(); });
   document.getElementById("getQuoteBtn")?.addEventListener("click", () => {
     if (!currentPlan) { showToast("Please generate a route first."); return; }
-    // sync latest form values
     currentPlan.adults = Number(document.getElementById("planAdults").value || 2);
     currentPlan.kids = Number(document.getElementById("planKids").value || 0);
     currentPlan.vehicle = document.getElementById("planVehicle").value;
@@ -437,34 +492,26 @@ document.addEventListener("DOMContentLoaded", () => {
     currentPlan.name = document.getElementById("planName").value.trim();
     currentPlan.phone = document.getElementById("planPhone").value.trim();
     currentPlan.notes = document.getElementById("planNotes").value.trim();
-    currentPlan.from = planFrom.value;
-    currentPlan.to = planTo.value;
+    currentPlan.from = planFrom.value; currentPlan.to = planTo.value;
     currentPlan.days = dayCount(currentPlan.from, currentPlan.to);
     currentPlan.nights = Math.max(currentPlan.days - 1, 0);
 
     const route = currentPlan.stops.map((s) => s.name).join(" → ");
-    const stayLines = currentPlan.stops.slice(0, currentPlan.nights).map((s, i) => `  Night ${i + 1}: ${s.name}`).join("\n");
+    const stayLines = currentPlan.stops.map((s, i) => {
+      const stay = i < currentPlan.nights ? `Night ${i + 1}` : `Day ${i + 1}`;
+      const acts = s.activities?.length ? ` | Activities: ${s.activities.join(", ")}` : "";
+      return `  ${stay}: ${s.name}${acts}`;
+    }).join("\n");
     const msg = [
-      "Ayubowan! I would like a quote for this custom itinerary ✈️",
-      "",
-      `Name: ${currentPlan.name || "-"}`,
-      `WhatsApp / Phone: ${currentPlan.phone || "-"}`,
+      "Ayubowan! I would like a quote for this custom itinerary ✈️", "",
+      `Name: ${currentPlan.name || "-"}`, `WhatsApp / Phone: ${currentPlan.phone || "-"}`,
       `Travel dates: ${fmtDate(currentPlan.from)} to ${fmtDate(currentPlan.to)}`,
       `Duration: ${currentPlan.days} days / ${currentPlan.nights} nights`,
       `Travellers: ${currentPlan.adults} adults, ${currentPlan.kids} kids`,
-      `Vehicle: ${currentPlan.vehicle}`,
-      `Hotel: ${currentPlan.hotel}`,
-      `Meal plan: ${currentPlan.meal}`,
+      `Vehicle: ${currentPlan.vehicle}`, `Hotel: ${currentPlan.hotel}`, `Meal plan: ${currentPlan.meal}`,
       `Preferred hotels: ${currentPlan.preferredHotels || "-"}`,
-      "",
-      "Suggested route:",
-      route,
-      "",
-      "Night stays:",
-      stayLines || "  -",
-      "",
-      `Special requests: ${currentPlan.notes || "-"}`,
-      "",
+      "", "Suggested route:", route, "", "Day plan / Night stays:", stayLines || "  -",
+      "", `Special requests: ${currentPlan.notes || "-"}`, "",
       "Please send me a quote for this selected itinerary."
     ].join("\n");
     showToast("Opening WhatsApp with your itinerary quote...");
