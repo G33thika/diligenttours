@@ -273,6 +273,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .activity-select:focus { outline: none; border-color: var(--ocean); box-shadow: 0 0 0 4px var(--ocean-light); }
 .remove-activity { width: 36px; border: 1px solid #e2c7c7; background: #fff; color: #b44; border-radius: 10px; cursor: pointer; font-size: 1.1rem; line-height: 1; }
 .remove-activity:hover { background: #fff3f3; }
+.pickup-note { font-size: .78rem; color: var(--ocean); font-weight: 500; margin-bottom: 10px; }
+.plan-stop.is-pickup { border-color: #b9dbe6; background: #f3fafc; }
 .quote-actions { margin-top: 20px; }
 .leaflet-container { font-family: "Poppins", sans-serif; }
 .leaflet-popup-content-wrapper { border-radius: 12px; }
