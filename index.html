@@ -295,18 +295,41 @@
                 <label class="field-group"><span>From Date</span><input type="date" id="planFrom" required /></label>
                 <label class="field-group"><span>To Date</span><input type="date" id="planTo" required /></label>
               </div>
-              <label class="field-group"><span>First Night Location</span>
-                <select id="planStart">
-                  <option value="colombo">Colombo</option>
-                  <option value="negombo">Negombo</option>
-                  <option value="kandy">Kandy</option>
-                  <option value="sigiriya">Sigiriya</option>
-                  <option value="galle">Galle</option>
-                  <option value="trinco">Trincomalee</option>
-                  <option value="jaffna">Jaffna</option>
-                  <option value="arugam">Arugam Bay</option>
-                </select>
-              </label>
+
+              <div class="field-group">
+                <span>Airport Transfers</span>
+                <div class="check-options">
+                  <label class="check-opt"><input type="checkbox" id="planPickup" checked /> Airport Pickup</label>
+                  <label class="check-opt"><input type="checkbox" id="planDropoff" checked /> Airport Drop-off</label>
+                </div>
+              </div>
+
+              <div class="row">
+                <label class="field-group"><span>First Night Location</span>
+                  <select id="planStart">
+                    <option value="colombo">Colombo</option>
+                    <option value="negombo">Negombo</option>
+                    <option value="kandy">Kandy</option>
+                    <option value="sigiriya">Sigiriya</option>
+                    <option value="galle">Galle</option>
+                    <option value="trinco">Trincomalee</option>
+                    <option value="jaffna">Jaffna</option>
+                    <option value="arugam">Arugam Bay</option>
+                  </select>
+                </label>
+                <label class="field-group"><span>Last Night Location</span>
+                  <select id="planEnd">
+                    <option value="colombo">Colombo</option>
+                    <option value="negombo" selected>Negombo</option>
+                    <option value="kandy">Kandy</option>
+                    <option value="sigiriya">Sigiriya</option>
+                    <option value="galle">Galle</option>
+                    <option value="trinco">Trincomalee</option>
+                    <option value="jaffna">Jaffna</option>
+                    <option value="arugam">Arugam Bay</option>
+                  </select>
+                </label>
+              </div>
               <div class="row">
                 <label class="field-group"><span>Adults</span><input type="number" id="planAdults" min="1" max="20" value="2" required /></label>
                 <label class="field-group"><span>Kids</span><input type="number" id="planKids" min="0" max="20" value="0" /></label>
