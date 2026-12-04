@@ -276,8 +276,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const plannerNote = document.getElementById("plannerNote");
   const planFrom = document.getElementById("planFrom");
   const planTo = document.getElementById("planTo");
-  const planStart = document.getElementById("planStart");
-  const planEnd = document.getElementById("planEnd");
   const planPickup = document.getElementById("planPickup");
   const planDropoff = document.getElementById("planDropoff");
 
@@ -402,7 +400,8 @@ document.addEventListener("DOMContentLoaded", () => {
     currentPlan.from = planFrom.value; currentPlan.to = planTo.value;
     currentPlan.days = dayCount(currentPlan.from, currentPlan.to);
     currentPlan.nights = Math.max(currentPlan.days - 1, 0);
-    currentPlan.start = planStart.value; currentPlan.end = planEnd.value;
+    currentPlan.start = currentPlan.stops?.[0]?.key || currentPlan.start || "colombo";
+    currentPlan.end = currentPlan.stops?.[currentPlan.stops.length - 1]?.key || currentPlan.end || "negombo";
   };
 
   const renderPlanner = () => {
@@ -413,7 +412,7 @@ document.addEventListener("DOMContentLoaded", () => {
     planSummaryEl.innerHTML = [
       `${currentPlan.days} Days / ${nights} Nights`, `${currentPlan.adults} Adults, ${currentPlan.kids} Kids`,
       currentPlan.vehicle, currentPlan.hotel, currentPlan.meal,
-      `First night: ${destByKey(currentPlan.start).name}`, `Last night: ${destByKey(lastKey).name}`,
+      `Suggested first night: ${destByKey(currentPlan.start).name}`, `Suggested last night: ${destByKey(lastKey).name}`,
       currentPlan.pickup ? "Pickup ✓" : "No pickup", currentPlan.dropoff ? "Drop-off ✓" : "No drop-off",
       `${fmtDate(currentPlan.from)} - ${fmtDate(currentPlan.to)}`
     ].map(t => `<span class="summary-chip">${t}</span>`).join("");
@@ -450,8 +449,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const idx = Number(e.target.dataset.stopIndex);
       const key = keyByName(e.target.value);
       currentPlan.stops[idx] = { ...destByKey(key), key, activities: [] };
-      if (idx === 0) planStart.value = key;
-      if (idx === currentPlan.stops.length - 1) planEnd.value = key;
+      if (idx === 0) currentPlan.start = key;
+      if (idx === currentPlan.stops.length - 1) currentPlan.end = key;
       renderPlanner();
     }));
     planStopsEl.querySelectorAll(".add-activity").forEach(btn => btn.addEventListener("click", () => {
@@ -477,19 +476,29 @@ document.addEventListener("DOMContentLoaded", () => {
     plannerMap.fitBounds(plannerLine.getBounds(), { padding: [28, 28] });
   };
 
+  const suggestStartEnd = (days, pickup, dropoff) => {
+    if (days <= 2) return { start: "negombo", end: dropoff ? "negombo" : "colombo" };
+    if (days <= 4) return { start: pickup ? "negombo" : "sigiriya", end: dropoff ? "negombo" : "colombo" };
+    if (days <= 7) return { start: pickup ? "negombo" : "sigiriya", end: dropoff ? "negombo" : "galle" };
+    return { start: pickup ? "negombo" : "sigiriya", end: dropoff ? "negombo" : "colombo" };
+  };
+
   const generatePlan = () => {
     const from = planFrom.value, to = planTo.value;
     if (!from || !to) return;
     const days = dayCount(from, to);
     if (days < 1) { showToast("Please choose a valid date range."); return; }
     if (days > 14) showToast("For more than 14 days, please contact us for a custom plan.");
-    const startKey = planStart.value || "colombo";
-    const endKey = planEnd.value || "negombo";
+    const pickup = !!planPickup.checked;
+    const dropoff = !!planDropoff.checked;
+    const suggested = suggestStartEnd(Math.min(days, 14), pickup, dropoff);
+    const startKey = suggested.start;
+    const endKey = suggested.end;
     const template = buildTemplate(Math.min(days, 14), startKey, endKey);
     const stops = template.map(k => ({ ...destByKey(k), key: k, activities: [] }));
     while (stops.length < days) { const prev = stops[Math.max(0, stops.length - 2)]; stops.splice(stops.length - 1, 0, { ...prev, activities: [] }); }
-    currentPlan = { from, to, days, nights: Math.max(days - 1, 0), start: startKey, end: endKey, pickup: !!planPickup.checked, dropoff: !!planDropoff.checked, adults: Number(document.getElementById("planAdults").value||2), kids: Number(document.getElementById("planKids").value||0), vehicle: document.getElementById("planVehicle").value, hotel: document.getElementById("planHotel").value, meal: document.getElementById("planMeal").value, preferredHotels: document.getElementById("planPreferredHotels").value.trim(), name: document.getElementById("planName").value.trim(), phone: document.getElementById("planPhone").value.trim(), notes: document.getElementById("planNotes").value.trim(), stops };
-    plannerNote.textContent = `Suggested route from ${destByKey(startKey).name} (first night) to ${destByKey(endKey).name} (last night). Change any stop as needed.`;
+    currentPlan = { from, to, days, nights: Math.max(days - 1, 0), start: startKey, end: endKey, pickup, dropoff, adults: Number(document.getElementById("planAdults").value||2), kids: Number(document.getElementById("planKids").value||0), vehicle: document.getElementById("planVehicle").value, hotel: document.getElementById("planHotel").value, meal: document.getElementById("planMeal").value, preferredHotels: document.getElementById("planPreferredHotels").value.trim(), name: document.getElementById("planName").value.trim(), phone: document.getElementById("planPhone").value.trim(), notes: document.getElementById("planNotes").value.trim(), stops };
+    plannerNote.textContent = `Suggested route: first night in ${destByKey(startKey).name}, last night in ${destByKey(endKey).name}. You can change any stop below to match your preference.`;
     renderPlanner();
   };
 
