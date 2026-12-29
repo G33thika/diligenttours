@@ -351,7 +351,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (days <= 1) return [startKey];
     const base = (routeTemplates[startKey] || routeTemplates.colombo).filter(k => k !== startKey);
     const middle = [];
-    const wantEnd = endKey && endKey !== startKey;
+    const wantEnd = !!endKey;
     const midCount = Math.max(0, days - (wantEnd ? 2 : 1));
     for (const k of base) {
       if (middle.length >= midCount) break;
@@ -412,19 +412,20 @@ document.addEventListener("DOMContentLoaded", () => {
     planSummaryEl.innerHTML = [
       `${currentPlan.days} Days / ${nights} Nights`, `${currentPlan.adults} Adults, ${currentPlan.kids} Kids`,
       currentPlan.vehicle, currentPlan.hotel, currentPlan.meal,
-      `Suggested first night: ${destByKey(currentPlan.start).name}`, `Suggested last night: ${destByKey(lastKey).name}`,
+      ...(nights ? [`Suggested first night: ${destByKey(currentPlan.start).name}`, `Suggested last night: ${destByKey(lastKey).name}`] : ["Day trip — no overnight stay"]),
       currentPlan.pickup ? "Pickup ✓" : "No pickup", currentPlan.dropoff ? "Drop-off ✓" : "No drop-off",
       `${fmtDate(currentPlan.from)} - ${fmtDate(currentPlan.to)}`
     ].map(t => `<span class="summary-chip">${t}</span>`).join("");
 
-    planStopsEl.innerHTML = stops.map((stop, i) => {
+    const finalOpts = activitiesByKey[lastKey] || ["Sightseeing"];
+    const finalActs = currentPlan.finalActivities || [];
+    const stopCards = nights === 0 ? "" : stops.map((stop, i) => {
       const acts = stop.activities || [];
       const opts = actOptionsFor(stop);
-      const nightLabel = i < nights ? `Night ${i + 1} stay` : "Final day";
       const isLast = i === stops.length - 1;
       const warnings = (i === 0 ? transferWarning(stop.key, "pickup", currentPlan.pickup) : "") + (isLast ? transferWarning(stop.key, "dropoff", currentPlan.dropoff) : "");
-      const title = i === 0 && currentPlan.pickup ? `Airport Pickup → ${stop.name}` : (isLast && currentPlan.dropoff ? `${stop.name} → Airport Drop-off` : stop.name);
-      const sub = i === 0 && currentPlan.pickup ? `Airport pickup & travel to first night — ${stop.blurb}` : `${nightLabel} — ${stop.blurb}`;
+      const title = i === 0 && currentPlan.pickup ? `Airport Pickup → ${stop.name}` : stop.name;
+      const sub = i === 0 && currentPlan.pickup ? `Airport pickup & travel to first night — ${stop.blurb}` : `Night ${i + 1} stay — ${stop.blurb}`;
       return `
         <article class="plan-stop${i===0 && currentPlan.pickup ? " is-pickup" : ""}${isLast && currentPlan.dropoff ? " is-dropoff" : ""}">
           <div class="stop-badge">${i + 1}</div>
@@ -432,7 +433,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <h5>Day ${i + 1}: ${title}</h5>
             <p>${sub}</p>
             ${warnings}
-            <select class="stop-select" data-stop-index="${i}" aria-label="Change location for day ${i + 1}">${allLocationOptions(stop.name)}</select>
+            <select class="stop-select" data-stop-index="${i}" aria-label="Change location for night ${i + 1}">${allLocationOptions(stop.name)}</select>
             <div class="stop-activities">
               <div class="activities-head"><span>${i===0 && currentPlan.pickup ? "En-route / Day Activities" : "Activities"}</span><button type="button" class="add-activity" data-act-index="${i}">+ Add activity</button></div>
               <div class="activities-list">${acts.map((a, ai) => `
@@ -445,6 +446,24 @@ document.addEventListener("DOMContentLoaded", () => {
         </article>`;
     }).join("");
 
+    const finalCard = currentPlan.days > nights ? `
+      <article class="plan-stop plan-final-day">
+        <div class="stop-badge">${currentPlan.days}</div>
+        <div class="stop-main">
+          <h5>Day ${currentPlan.days}: ${currentPlan.dropoff ? "Airport Drop-off" : "Departure"}</h5>
+          <div class="stop-activities">
+            <div class="activities-head"><span>Activities</span><button type="button" class="add-activity" data-final-activity="1">+ Add activity</button></div>
+            <div class="activities-list">${finalActs.map((a, ai) => `
+              <div class="activity-row">
+                <select class="activity-select" data-final-act="${ai}">${finalOpts.map(o=>`<option value="${o}" ${o===a?"selected":""}>${o}</option>`).join("")}</select>
+                <button type="button" class="remove-activity" data-final-remove="${ai}" aria-label="Remove activity">×</button>
+              </div>`).join("")}</div>
+          </div>
+        </div>
+      </article>` : "";
+
+    planStopsEl.innerHTML = stopCards + finalCard;
+
     planStopsEl.querySelectorAll(".stop-select").forEach(sel => sel.addEventListener("change", e => {
       const idx = Number(e.target.dataset.stopIndex);
       const key = keyByName(e.target.value);
@@ -455,14 +474,22 @@ document.addEventListener("DOMContentLoaded", () => {
       renderPlanner();
     }));
     planStopsEl.querySelectorAll(".add-activity").forEach(btn => btn.addEventListener("click", () => {
-      const idx = Number(btn.dataset.actIndex); const stop = currentPlan.stops[idx];
-      const opts = actOptionsFor(stop); stop.activities = stop.activities || []; stop.activities.push(opts[0] || "Sightseeing"); renderPlanner();
+      if (btn.dataset.finalActivity) {
+        currentPlan.finalActivities.push(finalOpts[0] || "Sightseeing");
+      } else {
+        const idx = Number(btn.dataset.actIndex); const stop = currentPlan.stops[idx];
+        const opts = actOptionsFor(stop); stop.activities = stop.activities || []; stop.activities.push(opts[0] || "Sightseeing");
+      }
+      renderPlanner();
     }));
     planStopsEl.querySelectorAll(".remove-activity").forEach(btn => btn.addEventListener("click", () => {
-      currentPlan.stops[Number(btn.dataset.stop)].activities.splice(Number(btn.dataset.act), 1); renderPlanner();
+      if (btn.dataset.finalRemove !== undefined) currentPlan.finalActivities.splice(Number(btn.dataset.finalRemove), 1);
+      else currentPlan.stops[Number(btn.dataset.stop)].activities.splice(Number(btn.dataset.act), 1);
+      renderPlanner();
     }));
     planStopsEl.querySelectorAll(".activity-select").forEach(sel => sel.addEventListener("change", e => {
-      currentPlan.stops[Number(e.target.dataset.stop)].activities[Number(e.target.dataset.act)] = e.target.value;
+      if (e.target.dataset.finalAct !== undefined) currentPlan.finalActivities[Number(e.target.dataset.finalAct)] = e.target.value;
+      else currentPlan.stops[Number(e.target.dataset.stop)].activities[Number(e.target.dataset.act)] = e.target.value;
     }));
 
     renderPricing();
@@ -608,11 +635,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const suggested = suggestStartEnd(Math.min(days, 14), pickup, dropoff);
     const startKey = suggested.start;
     const endKey = suggested.end;
-    const template = buildTemplate(Math.min(days, 14), startKey, endKey);
+    const nights = Math.max(days - 1, 0);
+    const template = buildTemplate(Math.max(nights, 1), startKey, endKey);
     const stops = template.map(k => ({ ...destByKey(k), key: k, activities: [] }));
-    while (stops.length < days) { const prev = stops[Math.max(0, stops.length - 2)]; stops.splice(stops.length - 1, 0, { ...prev, activities: [] }); }
+    while (stops.length < Math.max(nights, 1)) { const prev = stops[Math.max(0, stops.length - 2)]; stops.splice(stops.length - 1, 0, { ...prev, activities: [] }); }
     selectedHotels = [];
-    currentPlan = { from, to, days, nights: Math.max(days - 1, 0), start: startKey, end: endKey, pickup, dropoff, adults: Number(document.getElementById("planAdults").value||2), kids: Number(document.getElementById("planKids").value||0), vehicle: document.getElementById("planVehicle").value, hotel: document.getElementById("planHotel").value, meal: document.getElementById("planMeal").value, preferredHotels: document.getElementById("planPreferredHotels").value.trim(), name: document.getElementById("planName").value.trim(), phone: document.getElementById("planPhone").value.trim(), notes: document.getElementById("planNotes").value.trim(), stops };
+    currentPlan = { from, to, days, nights, start: startKey, end: endKey, pickup, dropoff, adults: Number(document.getElementById("planAdults").value||2), kids: Number(document.getElementById("planKids").value||0), vehicle: document.getElementById("planVehicle").value, hotel: document.getElementById("planHotel").value, meal: document.getElementById("planMeal").value, preferredHotels: document.getElementById("planPreferredHotels").value.trim(), name: document.getElementById("planName").value.trim(), phone: document.getElementById("planPhone").value.trim(), notes: document.getElementById("planNotes").value.trim(), stops, finalActivities: [] };
     plannerNote.textContent = `Suggested route: first night in ${destByKey(startKey).name}, last night in ${destByKey(endKey).name}. You can change any stop below to match your preference.`;
     renderPlanner();
   };
@@ -629,13 +657,15 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!currentPlan) { showToast("Please generate a route first."); return; }
     syncPlanMeta();
     const routeParts = [...(currentPlan.pickup ? ["Airport (CMB)"] : []), ...currentPlan.stops.map(s => s.name), ...(currentPlan.dropoff ? ["Airport (CMB)"] : [])];
-    const stayLines = currentPlan.stops.map((s, i) => {
-      const stay = i < currentPlan.nights ? `Night ${i+1}` : `Day ${i+1}`;
-      const acts = s.activities?.length ? ` | Activities: ${s.activities.join(", ")}` : "";
-      const warn = (i===0 ? transferWarning(s.key,"pickup",currentPlan.pickup) : "") || (i===currentPlan.stops.length-1 ? transferWarning(s.key,"dropoff",currentPlan.dropoff) : "");
-      const warnText = warn ? " | NOTE: Far from airport, consider transfer time" : "";
-      return `  ${stay}: ${s.name}${acts}${warnText}`;
-    }).join("\n");
+    const stayLines = [
+      ...currentPlan.stops.slice(0, currentPlan.nights).map((s, i) => {
+        const acts = s.activities?.length ? ` | Activities: ${s.activities.join(", ")}` : "";
+        const warn = (i===0 ? transferWarning(s.key,"pickup",currentPlan.pickup) : "") || (i===currentPlan.nights-1 ? transferWarning(s.key,"dropoff",currentPlan.dropoff) : "");
+        const warnText = warn ? " | NOTE: Far from airport, consider transfer time" : "";
+        return `  Night ${i+1}: ${s.name}${acts}${warnText}`;
+      }),
+      ...(currentPlan.days > currentPlan.nights ? [`  Day ${currentPlan.days}: ${currentPlan.dropoff ? "Airport Drop-off" : "Departure"}${currentPlan.finalActivities?.length ? ` | Activities: ${currentPlan.finalActivities.join(", ")}` : ""}`] : [])
+    ].join("\n");
     const msg = [
       "Ayubowan! I would like a quote for this custom itinerary ✈️", "",
       `Name: ${currentPlan.name || "-"}`, `WhatsApp / Phone: ${currentPlan.phone || "-"}`,
@@ -644,7 +674,7 @@ document.addEventListener("DOMContentLoaded", () => {
       `Travellers: ${currentPlan.adults} adults, ${currentPlan.kids} kids`,
       `Vehicle: ${currentPlan.vehicle}`, `Hotel: ${currentPlan.hotel}`, `Meal plan: ${currentPlan.meal}`,
       `Airport pickup: ${currentPlan.pickup ? "Yes" : "No"}`, `Airport drop-off: ${currentPlan.dropoff ? "Yes" : "No"}`,
-      `First night: ${destByKey(currentPlan.stops[0].key).name}`, `Last night: ${destByKey(currentPlan.stops[currentPlan.stops.length-1].key).name}`,
+      ...(currentPlan.nights ? [`First night: ${destByKey(currentPlan.stops[0].key).name}`, `Last night: ${destByKey(currentPlan.stops[currentPlan.stops.length-1].key).name}`] : []),
       `Preferred hotels: ${currentPlan.preferredHotels || "-"}`,
       "", "Suggested route:", routeParts.join(" → "), "", "Day plan / Night stays:", stayLines || "  -",
       "", `Special requests: ${currentPlan.notes || "-"}`, "", "Please send me a quote for this selected itinerary."
@@ -671,10 +701,13 @@ document.addEventListener("DOMContentLoaded", () => {
       "", "Selected overnight hotels:", hotelLines || "  -",
       "", priceLine, "(Indicative only; including transport. Please confirm the final price.)",
       "", "Day plan / Night stays:",
-      currentPlan.stops.map((s, i) => {
-        const warn = (i === 0 ? transferWarning(s.key, "pickup", currentPlan.pickup) : "") || (i === currentPlan.stops.length - 1 ? transferWarning(s.key, "dropoff", currentPlan.dropoff) : "");
-        return `  Day ${i + 1}: ${s.name}${s.activities?.length ? ` | Activities: ${s.activities.join(", ")}` : ""}${warn ? " | NOTE: Far from airport, consider transfer time" : ""}`;
-      }).join("\n"),
+      [
+        ...currentPlan.stops.slice(0, currentPlan.nights).map((s, i) => {
+          const warn = (i === 0 ? transferWarning(s.key, "pickup", currentPlan.pickup) : "") || (i === currentPlan.nights - 1 ? transferWarning(s.key, "dropoff", currentPlan.dropoff) : "");
+          return `  Day ${i + 1} (Night ${i + 1}): ${s.name}${s.activities?.length ? ` | Activities: ${s.activities.join(", ")}` : ""}${warn ? " | NOTE: Far from airport, consider transfer time" : ""}`;
+        }),
+        ...(currentPlan.days > currentPlan.nights ? [`  Day ${currentPlan.days}: ${currentPlan.dropoff ? "Airport Drop-off" : "Departure"}${currentPlan.finalActivities?.length ? ` | Activities: ${currentPlan.finalActivities.join(", ")}` : ""}`] : [])
+      ].join("\n"),
       "", `Special requests: ${currentPlan.notes || "-"}`, "", "Please send me more details and a confirmed quote."
     ].join("\n");
     showToast("Opening WhatsApp with your price enquiry...");

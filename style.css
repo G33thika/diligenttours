@@ -279,6 +279,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .pickup-note { font-size: .78rem; color: var(--ocean); font-weight: 500; margin-bottom: 10px; }
 .plan-stop.is-pickup { border-color: #b9dbe6; background: #f3fafc; }
 .plan-stop.is-dropoff { border-color: #f0d9a8; background: #fffaf0; }
+.plan-final-day { border-style: dashed; }
+.plan-final-day .stop-activities { margin-top: 0; padding-top: 0; border-top: 0; }
 .transfer-warning { margin: 8px 0 10px; padding: 10px 12px; border-radius: 10px; background: #fff1f0; color: #9f2d20; font-size: .8rem; font-weight: 500; border: 1px solid #f2c6c2; }
 .transfer-note { margin: 8px 0 10px; padding: 10px 12px; border-radius: 10px; background: #f4fbff; color: #0b5f7a; font-size: .8rem; border: 1px solid #d5eaf2; }
 .quote-actions { margin-top: 20px; }
