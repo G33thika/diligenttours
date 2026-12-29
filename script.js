@@ -520,48 +520,43 @@ document.addEventListener("DOMContentLoaded", () => {
     return d.toISOString().slice(0, 10);
   };
 
+  const pricingReady = () => typeof DT_HOTEL_RATES !== "undefined" && typeof DT_TRAVEL_RATES !== "undefined" && typeof DT_PRICING_SETTINGS !== "undefined";
+
   const hotelOptionsForNight = (cityName, checkinIso, meal, tier) => {
-    if (typeof DT_PRICING === "undefined") return [];
-    const group = DT_PRICING.cityGroup[cityName] || [cityName];
-    const mealMult = meal === "HB" ? 1.15 : meal === "FB" ? 1.30 : 1;
-    const markup = 1 + DT_PRICING.hotelMarkup;
+    if (!pricingReady()) return [];
+    const groups = typeof DT_CITY_GROUPS !== "undefined" ? DT_CITY_GROUPS : {};
+    const group = groups[cityName] || [cityName];
+    const settings = DT_PRICING_SETTINGS;
+    const mealMult = (settings.mealMultipliers || {})[meal] || 1;
+    const markup = 1 + (settings.hotelMarkup || 0);
+    const mealKey = meal.toLowerCase();
     const out = [];
-    DT_PRICING.b2b.forEach(r => {
-      const [hotel, city, room, mp, s, e, rate, hTier] = r;
-      if (mp === meal && group.includes(city) && s <= checkinIso && checkinIso <= e) {
-        out.push({ hotel, city, room, tier: hTier, rate: rate * markup, nearby: city !== cityName });
+
+    DT_HOTEL_RATES.forEach(h => {
+      if (!group.includes(h.city)) return;
+      let base = null;
+      if (Array.isArray(h.seasons)) {
+        const season = h.seasons.find(s => s.from <= checkinIso && checkinIso <= s.to);
+        if (season) base = season[mealKey] ?? (season.bb != null ? season.bb * mealMult : null);
       }
+      if (base == null && h[mealKey] != null) base = h[mealKey];
+      if (base == null && h.bb != null) base = h.bb * mealMult;
+      if (base == null) return;
+      out.push({
+        hotel: h.hotel, city: h.city, tier: Number(h.tier) || 4,
+        rate: base * markup, nearby: h.city !== cityName, rank: group.indexOf(h.city)
+      });
     });
-    DT_PRICING.fallback.forEach(r => {
-      const [hotel, city, bbRate, hTier] = r;
-      if (group.includes(city)) {
-        out.push({ hotel, city, room: "", tier: hTier, rate: bbRate * mealMult * markup, nearby: city !== cityName });
-      }
-    });
-    const aliases = {
-      "morven colombo": "Morven Hotel Colombo",
-      "serendip stone bungalow": "Serendip Stone Bungalow & Hotel",
-      "serendip stone hotel & bungalow": "Serendip Stone Bungalow & Hotel",
-      "mandara resort mirissa": "Mandara Resort",
-      "mandara resort mirissa (beachfront)": "Mandara Resort"
-    };
-    const map = new Map();
-    out.forEach(o => {
-      const name = o.hotel.toLowerCase();
-      if (aliases[name]) o.hotel = aliases[name];
-      const key = (aliases[name] || name).toLowerCase() + "|" + group.indexOf(o.city);
-      if (!map.has(key) || o.rate < map.get(key).rate) map.set(key, o);
-    });
-    let list = [...map.values()];
-    const exactTier = list.filter(o => o.tier === tier);
-    if (exactTier.length) list = exactTier;
-    list.sort((a, b) => (group.indexOf(a.city) - group.indexOf(b.city)) || (Math.abs(a.tier - tier) - Math.abs(b.tier - tier)) || (a.rate - b.rate));
+
+    const exactTier = out.filter(o => o.tier === tier);
+    const list = exactTier.length ? exactTier : out;
+    list.sort((a, b) => (a.rank - b.rank) || (Math.abs(a.tier - tier) - Math.abs(b.tier - tier)) || (a.rate - b.rate));
     return list.slice(0, 5);
   };
 
   const renderPricing = () => {
     if (!priceEstimateEl || !currentPlan) return;
-    if (typeof DT_PRICING === "undefined") { priceEstimateEl.hidden = true; return; }
+    if (!pricingReady()) { priceEstimateEl.hidden = true; return; }
     priceEstimateEl.hidden = false;
 
     const { days, nights, stops, from, meal, hotel, adults, vehicle } = currentPlan;
@@ -607,8 +602,9 @@ document.addEventListener("DOMContentLoaded", () => {
       renderPricing();
     }));
 
-    const vehicleDay = DT_PRICING.vehicleRatesUSD[vehicle] ?? 75;
-    const total = (hotelSubtotal + vehicleDay * days) * (1 + DT_PRICING.margin);
+    const settings = DT_PRICING_SETTINGS;
+    const vehicleDay = DT_TRAVEL_RATES[vehicle] ?? settings.defaultVehicleRate ?? 75;
+    const total = (hotelSubtotal + vehicleDay * days) * (1 + (settings.margin || 0));
     estimateData = { total: missing ? null : Math.round(total), chosen };
 
     priceTotalEl.textContent = missing ? "On request" : `USD ${Math.round(total).toLocaleString("en-US")}`;
