@@ -364,6 +364,28 @@
             </div>
             <div class="plan-summary" id="planSummary"></div>
             <div class="plan-stops" id="planStops"></div>
+
+            <div class="price-estimate" id="priceEstimate">
+              <div class="price-estimate-head">
+                <div class="price-estimate-copy">
+                  <p class="sub-title">Rough Price Guide</p>
+                  <h4>Estimated Package Price</h4>
+                  <p>Indicative total for your selected itinerary, including hotel stays and private transport. Choose a hotel for each night below to update your estimate.</p>
+                </div>
+                <div class="price-total-box">
+                  <span>Approx. total</span>
+                  <strong id="priceTotal">—</strong>
+                  <small>Rough estimate · final quote on enquiry</small>
+                </div>
+              </div>
+              <div class="hotel-choices" id="hotelChoices"></div>
+              <p class="price-disclaimer" id="priceNote">Indicative estimate only, based on currently available rates. Final pricing is confirmed on enquiry.</p>
+              <div class="planner-actions quote-actions">
+                <button type="button" class="btn btn-primary" id="inquirePriceBtn">Inquire for More Details</button>
+                <p class="planner-note">Send this estimate and your itinerary to our team on WhatsApp.</p>
+              </div>
+            </div>
+
             <div class="planner-actions quote-actions">
               <button type="button" class="btn btn-primary" id="getQuoteBtn">Get Quote for Selected Itinerary</button>
               <p class="planner-note">This sends your full itinerary to WhatsApp.</p>
@@ -548,6 +570,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="pricing-data.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

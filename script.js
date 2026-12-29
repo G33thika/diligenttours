@@ -449,6 +449,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const idx = Number(e.target.dataset.stopIndex);
       const key = keyByName(e.target.value);
       currentPlan.stops[idx] = { ...destByKey(key), key, activities: [] };
+      selectedHotels = [];
       if (idx === 0) currentPlan.start = key;
       if (idx === currentPlan.stops.length - 1) currentPlan.end = key;
       renderPlanner();
@@ -464,6 +465,8 @@ document.addEventListener("DOMContentLoaded", () => {
       currentPlan.stops[Number(e.target.dataset.stop)].activities[Number(e.target.dataset.act)] = e.target.value;
     }));
 
+    renderPricing();
+
     ensurePlannerMap();
     if (!plannerMap) return;
     plannerMarkers.forEach(m => m.remove()); plannerMarkers = [];
@@ -474,6 +477,117 @@ document.addEventListener("DOMContentLoaded", () => {
     if (plannerLine) plannerLine.remove();
     plannerLine = L.polyline(latlngs, { color: "#0b6e8f", weight: 4, opacity: 0.85 }).addTo(plannerMap);
     plannerMap.fitBounds(plannerLine.getBounds(), { padding: [28, 28] });
+  };
+
+  /* ---------- Rough package price estimate ---------- */
+  const priceEstimateEl = document.getElementById("priceEstimate");
+  const priceTotalEl = document.getElementById("priceTotal");
+  const hotelChoicesEl = document.getElementById("hotelChoices");
+  const priceNoteEl = document.getElementById("priceNote");
+  let selectedHotels = [];
+  let estimateData = { total: null, chosen: [] };
+
+  const addDaysIso = (iso, n) => {
+    const d = new Date(iso + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+
+  const hotelOptionsForNight = (cityName, checkinIso, meal, tier) => {
+    if (typeof DT_PRICING === "undefined") return [];
+    const group = DT_PRICING.cityGroup[cityName] || [cityName];
+    const mealMult = meal === "HB" ? 1.15 : meal === "FB" ? 1.30 : 1;
+    const markup = 1 + DT_PRICING.hotelMarkup;
+    const out = [];
+    DT_PRICING.b2b.forEach(r => {
+      const [hotel, city, room, mp, s, e, rate, hTier] = r;
+      if (mp === meal && group.includes(city) && s <= checkinIso && checkinIso <= e) {
+        out.push({ hotel, city, room, tier: hTier, rate: rate * markup, nearby: city !== cityName });
+      }
+    });
+    DT_PRICING.fallback.forEach(r => {
+      const [hotel, city, bbRate, hTier] = r;
+      if (group.includes(city)) {
+        out.push({ hotel, city, room: "", tier: hTier, rate: bbRate * mealMult * markup, nearby: city !== cityName });
+      }
+    });
+    const aliases = {
+      "morven colombo": "Morven Hotel Colombo",
+      "serendip stone bungalow": "Serendip Stone Bungalow & Hotel",
+      "serendip stone hotel & bungalow": "Serendip Stone Bungalow & Hotel",
+      "mandara resort mirissa": "Mandara Resort",
+      "mandara resort mirissa (beachfront)": "Mandara Resort"
+    };
+    const map = new Map();
+    out.forEach(o => {
+      const name = o.hotel.toLowerCase();
+      if (aliases[name]) o.hotel = aliases[name];
+      const key = (aliases[name] || name).toLowerCase() + "|" + group.indexOf(o.city);
+      if (!map.has(key) || o.rate < map.get(key).rate) map.set(key, o);
+    });
+    let list = [...map.values()];
+    const exactTier = list.filter(o => o.tier === tier);
+    if (exactTier.length) list = exactTier;
+    list.sort((a, b) => (group.indexOf(a.city) - group.indexOf(b.city)) || (Math.abs(a.tier - tier) - Math.abs(b.tier - tier)) || (a.rate - b.rate));
+    return list.slice(0, 5);
+  };
+
+  const renderPricing = () => {
+    if (!priceEstimateEl || !currentPlan) return;
+    if (typeof DT_PRICING === "undefined") { priceEstimateEl.hidden = true; return; }
+    priceEstimateEl.hidden = false;
+
+    const { days, nights, stops, from, meal, hotel, adults, vehicle } = currentPlan;
+    const tier = Number((hotel || "4 Star").replace(/[^0-9]/g, "")) || 4;
+    const rooms = Math.max(1, Math.ceil((adults || 2) / 2));
+    let hotelSubtotal = 0;
+    let missing = false;
+    let nearestTierUsed = false;
+    const chosen = [];
+    const rows = [];
+
+    for (let i = 0; i < nights; i++) {
+      const city = stops[i]?.name || "";
+      const opts = hotelOptionsForNight(city, addDaysIso(from, i), meal, tier);
+      const idx = Math.min(selectedHotels[i] || 0, Math.max(opts.length - 1, 0));
+      selectedHotels[i] = idx;
+      const opt = opts[idx];
+      chosen.push(opt || null);
+      if (!opt) { missing = true; continue; }
+      if (opt.tier !== tier) nearestTierUsed = true;
+      hotelSubtotal += opt.rate * rooms;
+
+      const label = `${opt.hotel}${opt.nearby ? ` (${opt.city} area)` : ""}${opt.tier !== tier ? ` · ${opt.tier}★` : ""}`;
+      rows.push(`
+        <div class="hotel-choice">
+          <label for="hotelNight${i + 1}">Night ${i + 1} · ${city}</label>
+          <select id="hotelNight${i + 1}" data-hotel-night="${i}">
+            ${opts.map((o, oi) => {
+              const txt = `${o.hotel}${o.nearby ? ` (${o.city} area)` : ""}${o.tier !== tier ? ` · ${o.tier}★` : ""}`;
+              return `<option value="${oi}" ${oi === idx ? "selected" : ""}>${txt}</option>`;
+            }).join("")}
+          </select>
+        </div>`);
+    }
+
+    if (missing) {
+      rows.push(`<div class="hotel-choice"><label>Rates on request</label><select disabled><option>Some overnight stays require confirmation</option></select></div>`);
+    }
+
+    hotelChoicesEl.innerHTML = rows.join("");
+    hotelChoicesEl.querySelectorAll("[data-hotel-night]").forEach(sel => sel.addEventListener("change", e => {
+      selectedHotels[Number(e.target.dataset.hotelNight)] = Number(e.target.value);
+      renderPricing();
+    }));
+
+    const vehicleDay = DT_PRICING.vehicleRatesUSD[vehicle] ?? 75;
+    const total = (hotelSubtotal + vehicleDay * days) * (1 + DT_PRICING.margin);
+    estimateData = { total: missing ? null : Math.round(total), chosen };
+
+    priceTotalEl.textContent = missing ? "On request" : `USD ${Math.round(total).toLocaleString("en-US")}`;
+    priceNoteEl.textContent = missing
+      ? "Some overnight stays need rate confirmation for your dates. Please enquire and we will send a tailored quote."
+      : `Indicative estimate for ${rooms} room${rooms > 1 ? "s" : ""}, ${days} day${days > 1 ? "s" : ""} / ${nights} night${nights === 1 ? "" : "s"}, including hotel stays and private transport.${nearestTierUsed ? ` Some stops show the nearest available category where ${tier}-star rates are not on file.` : ""} Final pricing is confirmed on enquiry.`;
   };
 
   const suggestStartEnd = (days, pickup, dropoff) => {
@@ -497,6 +611,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const template = buildTemplate(Math.min(days, 14), startKey, endKey);
     const stops = template.map(k => ({ ...destByKey(k), key: k, activities: [] }));
     while (stops.length < days) { const prev = stops[Math.max(0, stops.length - 2)]; stops.splice(stops.length - 1, 0, { ...prev, activities: [] }); }
+    selectedHotels = [];
     currentPlan = { from, to, days, nights: Math.max(days - 1, 0), start: startKey, end: endKey, pickup, dropoff, adults: Number(document.getElementById("planAdults").value||2), kids: Number(document.getElementById("planKids").value||0), vehicle: document.getElementById("planVehicle").value, hotel: document.getElementById("planHotel").value, meal: document.getElementById("planMeal").value, preferredHotels: document.getElementById("planPreferredHotels").value.trim(), name: document.getElementById("planName").value.trim(), phone: document.getElementById("planPhone").value.trim(), notes: document.getElementById("planNotes").value.trim(), stops };
     plannerNote.textContent = `Suggested route: first night in ${destByKey(startKey).name}, last night in ${destByKey(endKey).name}. You can change any stop below to match your preference.`;
     renderPlanner();
@@ -535,6 +650,34 @@ document.addEventListener("DOMContentLoaded", () => {
       "", `Special requests: ${currentPlan.notes || "-"}`, "", "Please send me a quote for this selected itinerary."
     ].join("\n");
     showToast("Opening WhatsApp with your itinerary quote...");
+    openWhatsApp(msg);
+  });
+
+  document.getElementById("inquirePriceBtn")?.addEventListener("click", () => {
+    if (!currentPlan) { showToast("Please generate a route first."); return; }
+    syncPlanMeta();
+    renderPricing();
+    const hotelLines = estimateData.chosen.map((h, i) => `  Night ${i + 1}: ${h ? h.hotel + (h.nearby ? ` (${h.city} area)` : "") : "On request"}`).join("\n");
+    const priceLine = estimateData.total !== null ? `Rough estimated package total: USD ${estimateData.total.toLocaleString("en-US")}` : "Rough estimated package total: On request";
+    const msg = [
+      "Ayubowan! I would like more details about this itinerary and price estimate ✈️", "",
+      `Name: ${currentPlan.name || "-"}`, `WhatsApp / Phone: ${currentPlan.phone || "-"}`,
+      `Travel dates: ${fmtDate(currentPlan.from)} to ${fmtDate(currentPlan.to)}`,
+      `Duration: ${currentPlan.days} days / ${currentPlan.nights} nights`,
+      `Travellers: ${currentPlan.adults} adults, ${currentPlan.kids} kids`,
+      `Vehicle: ${currentPlan.vehicle}`, `Hotel: ${currentPlan.hotel}`, `Meal plan: ${currentPlan.meal}`,
+      `Airport pickup: ${currentPlan.pickup ? "Yes" : "No"}`, `Airport drop-off: ${currentPlan.dropoff ? "Yes" : "No"}`,
+      `Preferred hotels: ${currentPlan.preferredHotels || "-"}`,
+      "", "Selected overnight hotels:", hotelLines || "  -",
+      "", priceLine, "(Indicative only; including transport. Please confirm the final price.)",
+      "", "Day plan / Night stays:",
+      currentPlan.stops.map((s, i) => {
+        const warn = (i === 0 ? transferWarning(s.key, "pickup", currentPlan.pickup) : "") || (i === currentPlan.stops.length - 1 ? transferWarning(s.key, "dropoff", currentPlan.dropoff) : "");
+        return `  Day ${i + 1}: ${s.name}${s.activities?.length ? ` | Activities: ${s.activities.join(", ")}` : ""}${warn ? " | NOTE: Far from airport, consider transfer time" : ""}`;
+      }).join("\n"),
+      "", `Special requests: ${currentPlan.notes || "-"}`, "", "Please send me more details and a confirmed quote."
+    ].join("\n");
+    showToast("Opening WhatsApp with your price enquiry...");
     openWhatsApp(msg);
   });
 
